@@ -1,0 +1,9 @@
+.venv
+data
+sample
+.git
+.env
+__pycache__
+*.bat
+secret_store.py
+seed_reporters.py

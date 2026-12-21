@@ -1,0 +1,27 @@
+# Render Blueprint: GitHub 저장소 연결 후 자동 배포. 영구 디스크가 필요하므로 유료(starter) 플랜입니다.
+# sync:false 항목은 Render 대시보드에서 직접 입력합니다(저장소에 비밀값을 넣지 않음).
+services:
+  - type: web
+    name: news-stats
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/me
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: WORKS_CLIENT_ID
+        sync: false
+      - key: WORKS_CLIENT_SECRET
+        sync: false
+      - key: WORKS_REDIRECT_URI     # 예: https://news-stats.onrender.com/auth/callback
+        sync: false
+      - key: WORKS_TENANT_ID
+        sync: false
+      - key: WORKS_ALLOWED_DOMAINS
+        sync: false
+      - key: WORKS_ALLOWED_EMAILS
+        sync: false

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기사 생산현황</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--line:#d9dde3;--ink:#1f2937;--mute:#6b7280;--acc:#2563eb;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg);display:flex;min-height:100vh}
+nav{width:180px;background:#111827;color:#cbd5e1;padding:16px 0;flex:none}
+nav h1{font-size:15px;color:#fff;margin:0 16px 14px}
+nav a{display:block;padding:10px 16px;cursor:pointer;color:#cbd5e1}
+nav a.on{background:#1f2937;color:#fff;border-left:3px solid var(--acc);padding-left:13px}
+main{flex:1;padding:20px 24px;min-width:0}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 12px}
+label{margin-right:10px;color:var(--mute)}
+input,select,button,textarea{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff}
+button{cursor:pointer}button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.dng{color:#b91c1c}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:center}
+th{background:#eceef2}td.l{text-align:left}tr.sum td{font-weight:700;background:#f6f7f9}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:30px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);background:#eff6ff}
+.warn{color:var(--warn);margin:4px 0}.ok{color:#047857}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.kpi{flex:1;min-width:110px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:22px}.kpi span{color:var(--mute);font-size:12px}
+.bar{height:14px;background:var(--acc);border-radius:3px}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sheet{border-top:1px solid var(--line);padding:8px 0}
+.scroll{overflow:auto;max-height:420px}
+table.cal{table-layout:fixed}table.cal td{height:58px;vertical-align:top;text-align:left;background:#fff;padding:4px 6px}
+table.cal td .dn{font-weight:700}table.cal td .cn{display:block;font-size:12px;margin-top:4px}
+table.cal td.up{background:#dcfce7;color:#065f46}table.cal td.miss{background:#fee2e2;color:#991b1b}
+table.cal td.today{outline:2px solid var(--acc);outline-offset:-2px}
+.legend i.d{display:inline-block;width:12px;height:12px;border:1px solid var(--line);margin:0 4px 0 10px;vertical-align:middle;background:#fff}
+.legend i.ok{background:#dcfce7}.legend i.miss{background:#fee2e2}
+th.srt{cursor:pointer}
+table.cal td.other .dn{color:#9ca3af;font-weight:400}table.cal td.other{opacity:.75}
+@media(max-width:800px){body{flex-direction:column}nav{width:auto}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>기사 생산현황</h1>
+  <a data-t="up" class="on">엑셀 업로드</a>
+  <a data-t="st">통계 조회</a>
+  <a data-t="rp">기자·부서 관리</a>
+  <a data-t="ar">기사 목록</a>
+  <div style="padding:14px 16px;font-size:12px;color:#94a3b8"><span id="who"></span> <a id="logout" style="display:inline;padding:0;color:#93c5fd;text-decoration:underline">로그아웃</a></div>
+</nav>
+<div id="login" style="display:none;position:fixed;inset:0;background:#111827;z-index:20;align-items:center;justify-content:center">
+  <div class="card" style="width:340px;text-align:center">
+    <h2>기사 생산현황</h2>
+    <p style="color:var(--mute)">NAVER WORKS 계정으로 로그인합니다.</p>
+    <div id="lm" class="warn" style="margin-bottom:10px"></div>
+    <a href="/auth/login" id="lb" style="display:block;background:#03c75a;color:#fff;padding:10px;border-radius:6px;text-decoration:none;font-weight:700">NAVER WORKS로 로그인</a>
+  </div>
+</div>
+<main>
+
+<section id="up" class="on">
+  <div class="card" id="cal"></div>
+  <div class="card">
+    <h2>엑셀 업로드</h2>
+    <div class="drop" id="drop">엑셀(.xlsx) 파일을 끌어다 놓거나 클릭하세요 (여러 파일·여러 시트 한 번에 가능)
+      <input type="file" id="file" accept=".xlsx" multiple hidden></div>
+    <div class="row" style="margin-top:10px"><label>연도 <input id="year" type="number" style="width:90px" placeholder="자동"></label>
+      <span style="color:var(--mute)">비워두면 파일명에서 연도를 추정합니다.</span></div>
+  </div>
+  <div id="preview"></div>
+</section>
+
+<section id="st">
+  <div class="card">
+    <h2>통계 조회</h2>
+    <div class="row">
+      <label>기간 <input type="date" id="from"> ~ <input type="date" id="to"></label>
+      <label>부서 <select id="fdept"></select></label>
+      <label>기자 <select id="frep"></select></label>
+      <label>카테고리 <select id="fcat"></select></label>
+      <button class="pri" id="go">조회</button>
+    </div>
+    <div class="row">
+      <span class="tabs"><button data-v="reporters" class="on">기자별</button> <button data-v="depts">부서별</button> <button data-v="categories">카테고리별</button></span>
+      <span style="flex:1"></span>
+      다운로드:
+      <button data-dl="hwpx">한글(HWPX)</button><button data-dl="docx">워드(DOCX)</button>
+      <button data-dl="xlsx">엑셀</button><button data-dl="pdf">PDF</button>
+    </div>
+  </div>
+  <div id="warns"></div>
+  <div id="kpis" class="cards"></div>
+  <div class="card" id="result">기간을 선택하고 조회를 눌러 주세요.</div>
+</section>
+
+<section id="rp">
+  <div class="card">
+    <h2>기자·부서 관리</h2>
+    <p style="color:var(--mute);margin-top:0">인사이동은 새 부서와 <b>적용시작일</b>로 행을 추가하세요. 과거 기사는 그 시점의 부서로 집계됩니다.</p>
+    <div class="row">
+      <input id="r_name" placeholder="기자명"><input id="r_dept" placeholder="부서">
+      <input id="r_start" type="date" value="2000-01-01" title="적용시작일">
+      <button class="pri" id="r_add">추가</button>
+      <input id="r_q" placeholder="검색" style="margin-left:auto">
+    </div>
+    <details><summary>여러 명 한꺼번에 붙여넣기</summary>
+      <textarea id="r_bulk" rows="5" style="width:100%" placeholder="한 줄에 하나: 기자명,부서"></textarea>
+      <button id="r_bulkgo">일괄 등록</button></details>
+  </div>
+  <div class="card scroll" style="max-height:none"><table id="rtable"></table></div>
+</section>
+
+<section id="ar">
+  <div class="card">
+    <h2>기사 목록</h2>
+    <div class="row">
+      <input type="date" id="a_from"> ~ <input type="date" id="a_to">
+      <select id="a_rep"></select><select id="a_cat"></select>
+      <input id="a_q" placeholder="제목 검색"><button class="pri" id="a_go">검색</button>
+      <span id="a_info" style="color:var(--mute)"></span>
+    </div>
+  </div>
+  <div class="card scroll" style="max-height:none"><table id="atable"></table></div>
+  <div class="row"><button id="a_prev">이전</button><span id="a_page"></span><button id="a_next">다음</button></div>
+</section>
+
+</main>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function note(m,cls){const n=$('#preview');if(n)n.innerHTML=`<div class="card ${cls||'warn'}">${esc(m)}</div>`}
+if(location.protocol==='file:')document.body.insertAdjacentHTML('afterbegin','<div style="position:fixed;top:0;left:0;right:0;z-index:9;background:#b91c1c;color:#fff;padding:8px 16px">⚠ 파일을 직접 열었습니다. 실행.bat 으로 서버를 켜고 http://127.0.0.1:8000 으로 접속하세요.</div>');
+// 드롭 영역 밖에 놓아도 브라우저가 파일을 열어버리지 않게 막음
+['dragover','drop'].forEach(ev=>window.addEventListener(ev,e=>e.preventDefault()));
+async function api(url,opt){let r;try{r=await fetch(url,opt)}catch(e){const m='서버에 연결할 수 없습니다. 실행.bat 으로 서버를 켜고 http://127.0.0.1:8000 으로 접속했는지 확인하세요.';note(m);alert(m);throw e}if(r.status===401&&!url.startsWith('/api/login')){showLogin();throw new Error('login')}
+  if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}alert(typeof m==='string'?m:'요청 오류');throw new Error(m)}return r.json()}
+const JSONH={'Content-Type':'application/json'};
+
+// 탭
+$$('nav a').forEach(a=>a.onclick=()=>{$$('nav a').forEach(x=>x.classList.toggle('on',x===a));$$('section').forEach(s=>s.classList.toggle('on',s.id===a.dataset.t));
+  if(a.dataset.t==='rp')loadReporters(); if(a.dataset.t==='ar'||a.dataset.t==='st')loadMeta(); if(a.dataset.t==='ar'){AP=1;loadArticles()}});
+
+// 메타(드롭다운)
+let META={};
+function fill(sel,arr,first){sel.innerHTML=`<option value="">${first}</option>`+arr.map(v=>`<option>${esc(v)}</option>`).join('')}
+async function loadMeta(){META=await api('/api/meta');
+  for(const [id,k,f] of [['#fdept','depts','부서 전체'],['#frep','reporters','기자 전체'],['#fcat','categories','카테고리 전체'],['#a_rep','reporters','기자 전체'],['#a_cat','categories','카테고리 전체']]){const v=$(id).value;fill($(id),META[k],f);$(id).value=v}
+  if(!$('#from').value&&META.min){const d=new Date(META.max);const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0');$('#from').value=`${y}-${m}-01`;$('#to').value=META.max}}
+
+// ---- 업로드 (여러 파일 · 여러 시트 한 번에)
+const drop=$('#drop'),fileIn=$('#file');let ITEMS=[];
+drop.onclick=e=>{if(e.target!==fileIn)fileIn.click()};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files.length)doPreview([...e.dataTransfer.files])};
+fileIn.onchange=()=>{if(fileIn.files.length)doPreview([...fileIn.files]);fileIn.value=''};
+async function doPreview(files){
+  ITEMS=[];
+  for(const f of files){
+    if(!/\.xlsx$/i.test(f.name)){note(f.name+': .xlsx 파일만 업로드할 수 있습니다.');return}
+    note(`${f.name} 분석 중...`,'');
+    const fd=new FormData();fd.append('file',f);fd.append('year',$('#year').value||0);
+    ITEMS.push({file:f,pv:await api('/api/upload/preview',{method:'POST',body:fd})});
+  }
+  drawPreview();
+}
+function drawPreview(){
+  const box=$('#preview');
+  box.innerHTML=ITEMS.map((it,fi)=>`<div class="card"><h2>미리보기 — ${esc(it.file.name)} (연도 ${it.pv.year}, 시트 ${it.pv.sheets.length}개)</h2>
+   <label><input type="checkbox" class="all" data-f="${fi}" checked> 전체 선택/해제</label>`+it.pv.sheets.map(s=>`
+   <div class="sheet"><label><input type="checkbox" class="sh" data-f="${fi}" value="${esc(s.sheet)}" ${s.date?'checked':'disabled'}> <b>${esc(s.sheet)}</b></label>
+   ${s.date?` → ${s.date} · ${s.count}건`:''}
+   ${s.exists?'<span class="warn"> ⚠ 이미 등록된 날짜</span>':''}
+   ${s.warnings.map(w=>`<div class="warn">⚠ ${esc(w)}</div>`).join('')}
+   ${s.unknown_reporters.length?`<div class="warn">⚠ 부서 미등록 기자: ${s.unknown_reporters.map(esc).join(', ')} (저장 후 '기자·부서 관리'에서 지정)</div>`:''}
+   ${s.rows.length?`<details><summary>기사 보기</summary><div class="scroll"><table><tr><th>번호</th><th>카테고리</th><th>제목</th><th>기자</th><th>심층</th><th>자체A</th><th>자체B</th><th>외부</th><th>요청</th></tr>
+   ${s.rows.map(r=>`<tr><td>${r.seq??''}</td><td class="l">${esc(r.category)}</td><td class="l">${esc(r.title)}</td><td>${esc(r.reporter)}</td>${['deep','selfa','selfb','ext','req'].map(k=>`<td>${r[k]?'ㅇ':''}</td>`).join('')}</tr>`).join('')}</table></div></details>`:''}</div>`).join('')+`</div>`).join('')+
+  `<div class="row">이미 등록된 날짜는: <label><input type="radio" name="mode" value="skip" checked> 건너뛰기</label><label><input type="radio" name="mode" value="overwrite"> 덮어쓰기</label>
+   <button class="pri" id="commit">선택한 시트 모두 저장</button></div>`;
+  $$('.all').forEach(a=>a.onchange=()=>$$(`.sh[data-f="${a.dataset.f}"]:not(:disabled)`).forEach(x=>x.checked=a.checked));
+  $('#commit').onclick=async()=>{
+    const mode=$('input[name=mode]:checked').value;let saved=0,skipped=[],n=0;
+    for(let fi=0;fi<ITEMS.length;fi++){
+      const sel=$$(`.sh[data-f="${fi}"]:checked`).map(x=>x.value);if(!sel.length)continue;n+=sel.length;
+      const fd=new FormData();fd.append('file',ITEMS[fi].file);fd.append('year',ITEMS[fi].pv.year);fd.append('sheets',sel.join('|'));fd.append('mode',mode);
+      const r=await api('/api/upload/commit',{method:'POST',body:fd});saved+=r.saved;skipped.push(...r.skipped_dates);
+    }
+    if(!n)return alert('저장할 시트를 선택하세요.');
+    box.innerHTML=`<div class="card ok">저장 완료: ${n}개 시트, ${saved}건${skipped.length?` · 건너뜀(이미 등록): ${skipped.join(', ')}`:''}</div>`;ITEMS=[];loadMeta();loadCal()}}
+
+// ---- 업로드 현황 달력
+let CAL=new Date();CAL.setDate(1);
+const pad=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+async function loadCal(){
+  const y=CAL.getFullYear(),m=CAL.getMonth(),today=ymd(new Date());
+  const start=new Date(y,m,1);start.setDate(1-start.getDay());            // 1일이 속한 주의 일요일
+  const end=new Date(y,m+1,0);end.setDate(end.getDate()+(6-end.getDay())); // 말일이 속한 주의 토요일
+  const data=await api(`/api/calendar?from=${ymd(start)}&to=${ymd(end)}`);
+  let h=`<div class="row"><button id="c_prev">◀</button><b style="font-size:16px">${y}년 ${m+1}월</b><button id="c_next">▶</button><button id="c_today">오늘</button>
+   <span style="margin-left:auto" class="legend"><i class="d ok"></i>업로드됨 <i class="d miss"></i>미업로드 <i class="d"></i>주말/예정</span></div>
+   <table class="cal"><tr>${'일월화수목금토'.split('').map((x,i)=>`<th style="${i==0?'color:#b91c1c':i==6?'color:#2563eb':''}">${x}</th>`).join('')}</tr><tr>`;
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const dt=ymd(d),wd=d.getDay(),n=data[dt]||0,other=d.getMonth()!==m;
+    const cls=n?'up':(dt<today&&wd!=0&&wd!=6?'miss':'');
+    const label=(other||d.getDate()===1)?`${d.getMonth()+1}/${d.getDate()}`:d.getDate();
+    h+=`<td class="${cls} ${other?'other':''} ${dt===today?'today':''}"><span class="dn">${label}</span>${n?`<span class="cn">${n}건</span>`:(cls==='miss'?'<span class="cn">미업로드</span>':'')}</td>`;
+    if(wd==6&&d<end)h+='</tr><tr>';
+  }
+  $('#cal').innerHTML=h+'</tr></table>';
+  $('#c_prev').onclick=()=>{CAL.setMonth(CAL.getMonth()-1);loadCal()};$('#c_next').onclick=()=>{CAL.setMonth(CAL.getMonth()+1);loadCal()};$('#c_today').onclick=()=>{CAL=new Date();CAL.setDate(1);loadCal()};
+}
+
+// ---- 통계
+let REP=null,VIEW='reporters';
+const H=['합계','심층','자체A','자체B','외부 원고','요청 (광고)'],K=['total','deep','selfa','selfb','ext','req'];
+const nums=o=>K.map(k=>`<td>${o[k]}</td>`).join('');
+const params=()=>new URLSearchParams({from:$('#from').value,to:$('#to').value,dept:$('#fdept').value,reporter:$('#frep').value,category:$('#fcat').value});
+$('#go').onclick=async()=>{if(!$('#from').value||!$('#to').value)return alert('기간을 선택하세요.');REP=await api('/api/report?'+params());drawRep()};
+$$('.tabs button').forEach(b=>b.onclick=()=>{VIEW=b.dataset.v;$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));REP&&drawRep()});
+$$('[data-dl]').forEach(b=>b.onclick=()=>{if(!$('#from').value||!$('#to').value)return alert('기간을 선택하세요.');location.href='/api/report/download?fmt='+b.dataset.dl+'&'+params()});
+function drawRep(){
+  $('#warns').innerHTML=REP.warnings.map(w=>`<div class="warn">⚠ ${esc(w)}</div>`).join('');
+  const g=REP.grand;$('#kpis').innerHTML=[['총 기사',g.total],['심층',g.deep],['자체A',g.selfa],['자체B',g.selfb],['외부원고',g.ext],['요청(광고)',g.req]].map(([n,v])=>`<div class="kpi"><b>${v}</b><span>${n}</span></div>`).join('');
+  let h='';const t=VIEW==='reporters'?`기자별 기사 생산현황(${REP.label})`:VIEW==='depts'?`부서별 기사 생산현황(${REP.label})`:`카테고리별 기사 생산현황(${REP.label})`;
+  h+=`<h2>${esc(t)}</h2><table>`;
+  if(VIEW==='reporters'){h+=`<tr><th>기자명</th><th>부서</th>${H.map(x=>`<th>${x}</th>`).join('')}</tr>`;
+    REP.reporters.forEach(gr=>{gr.rows.forEach(r=>h+=`<tr><td class="l">${esc(r.name)}</td><td>${esc(gr.dept)}</td>${nums(r)}</tr>`);h+=`<tr class="sum"><td class="l">${esc(gr.dept)} 합계</td><td></td>${nums(gr.sum)}</tr>`});
+    h+=`<tr class="sum"><td class="l">전체 합계</td><td></td>${nums(REP.grand)}</tr>`}
+  else if(VIEW==='depts'){h+=`<tr><th>부서(인원수)</th>${H.map(x=>`<th>${x}</th>`).join('')}</tr>`;
+    REP.depts.forEach(d=>h+=`<tr><td class="l">${esc(d.dept)}(${d.headcount})</td>${nums(d)}</tr>`);h+=`<tr class="sum"><td class="l">합계(${REP.dept_total.headcount})</td>${nums(REP.dept_total)}</tr>`}
+  else{const ar=k=>CS.k===k?(CS.d<0?' ▼':' ▲'):'';
+    h+=`<tr><th class="srt" data-s="category">카테고리${ar('category')}</th>${H.map((x,i)=>`<th class="srt" data-s="${K[i]}">${x}${ar(K[i])}</th>`).join('')}</tr>`;
+    [...REP.categories].sort((a,b)=>(CS.k==='category'?a.category.localeCompare(b.category,'ko'):a[CS.k]-b[CS.k])*CS.d).forEach(c=>h+=`<tr><td class="l">${esc(c.category)}</td>${nums(c)}</tr>`);h+=`<tr class="sum"><td class="l">전체</td>${nums(REP.cat_total)}</tr>`}
+  h+='</table>';
+  if(VIEW==='reporters'){const all=REP.reporters.flatMap(g=>g.rows).sort((a,b)=>b.total-a.total).slice(0,10),mx=Math.max(1,...all.map(r=>r.total));
+    h+=`<h2 style="margin-top:18px">기자별 상위 10명</h2><table>`+all.map(r=>`<tr><td class="l" style="width:110px">${esc(r.name)}</td><td class="l"><div class="bar" style="width:${r.total/mx*100}%"></div></td><td style="width:50px">${r.total}</td></tr>`).join('')+'</table>'}
+  $('#result').innerHTML=h;
+  $$('th.srt').forEach(th=>th.onclick=()=>{const k=th.dataset.s;CS=CS.k===k?{k,d:-CS.d}:{k,d:-1};drawRep()})}
+let CS={k:'category',d:-1}; // 카테고리 항목 기준 내림차순(기본), 머리글 클릭으로 정렬 변경
+
+// ---- 기자·부서
+async function loadReporters(){const rows=await api('/api/reporters?q='+encodeURIComponent($('#r_q').value));
+  $('#rtable').innerHTML='<tr><th>기자명</th><th>부서</th><th>적용시작일</th><th></th></tr>'+rows.map(r=>`<tr data-id="${r.id}"><td class="l"><input value="${esc(r.reporter)}"></td><td><input value="${esc(r.dept)}"></td><td><input type="date" value="${esc(r.start_date)}"></td><td><button class="sv">수정</button> <button class="dng dl">삭제</button></td></tr>`).join('')}
+$('#rtable').onclick=async e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=tr.dataset.id,[a,b,c]=[...tr.querySelectorAll('input')].map(x=>x.value);
+  if(e.target.classList.contains('sv')){await api('/api/reporters/'+id,{method:'PUT',headers:JSONH,body:JSON.stringify({reporter:a,dept:b,start_date:c})});loadReporters()}
+  if(e.target.classList.contains('dl')&&confirm(`${a} (${b}, ${c}) 항목을 삭제할까요?`)){await api('/api/reporters/'+id,{method:'DELETE'});loadReporters()}};
+$('#r_add').onclick=async()=>{await api('/api/reporters',{method:'POST',headers:JSONH,body:JSON.stringify({reporter:$('#r_name').value,dept:$('#r_dept').value,start_date:$('#r_start').value||'2000-01-01'})});$('#r_name').value='';loadReporters();loadMeta()};
+$('#r_bulkgo').onclick=async()=>{const r=await api('/api/reporters/bulk',{method:'POST',headers:JSONH,body:JSON.stringify({text:$('#r_bulk').value,start_date:$('#r_start').value||'2000-01-01'})});alert(r.saved+'건 저장');$('#r_bulk').value='';loadReporters();loadMeta()};
+$('#r_q').oninput=()=>loadReporters();
+
+// ---- 기사 목록
+let AP=1;
+// 기본 기간: 오늘이 속한 주(일~토, 달력과 동일)
+(()=>{const s=new Date();s.setDate(s.getDate()-s.getDay());const e=new Date(s);e.setDate(s.getDate()+6);$('#a_from').value=ymd(s);$('#a_to').value=ymd(e)})();
+async function loadArticles(){const p=new URLSearchParams({from:$('#a_from').value,to:$('#a_to').value,reporter:$('#a_rep').value,category:$('#a_cat').value,q:$('#a_q').value,page:AP,size:50});
+  const r=await api('/api/articles?'+p);$('#a_info').textContent=`총 ${r.total}건`;$('#a_page').textContent=` ${AP} / ${Math.max(1,Math.ceil(r.total/50))} `;
+  $('#atable').innerHTML='<tr><th>날짜</th><th>카테고리</th><th>제목</th><th>기자</th><th>부서</th><th>심층</th><th>자체A</th><th>자체B</th><th>외부</th><th>요청</th><th></th></tr>'+
+   r.rows.map(a=>`<tr data-id="${a.id}"><td>${a.pub_date}</td><td><input value="${esc(a.category)}" style="width:110px"></td><td class="l"><input value="${esc(a.title)}" style="width:100%;min-width:260px"></td><td><input value="${esc(a.reporter)}" style="width:70px"></td><td>${esc(a.dept)}</td>${['deep','selfa','selfb','ext','req'].map(k=>`<td><input type="checkbox" data-k="${k}" ${a[k]?'checked':''}></td>`).join('')}<td><button class="sv">수정</button> <button class="dng dl">삭제</button></td></tr>`).join('')}
+$('#a_go').onclick=()=>{AP=1;loadArticles()};$('#a_prev').onclick=()=>{AP=Math.max(1,AP-1);loadArticles()};$('#a_next').onclick=()=>{AP++;loadArticles()};
+// ---- 로그인 (NAVER WORKS)
+function showLogin(){const q=new URLSearchParams(location.search).get('login_error');$('#lm').textContent=q||'';$('#login').style.display='flex';if(q)history.replaceState(null,'','/')}
+$('#logout').onclick=async()=>{await fetch('/auth/logout',{method:'POST'});location.reload()};
+function start(user){$('#who').textContent=(user.name||user.email)+' 님';loadMeta();loadCal()}
+(async()=>{try{const m=await (await fetch('/api/me')).json();if(m.user)start(m.user);else showLogin()}catch{}})();
+$('#atable').onclick=async e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=tr.dataset.id;
+  if(e.target.classList.contains('sv')){const t=[...tr.querySelectorAll('input[type=text],input:not([type])')].map(x=>x.value),b={category:t[0],title:t[1],reporter:t[2]};tr.querySelectorAll('[data-k]').forEach(c=>b[c.dataset.k]=c.checked?1:0);
+    await api('/api/articles/'+id,{method:'PUT',headers:JSONH,body:JSON.stringify(b)});loadArticles()}
+  if(e.target.classList.contains('dl')&&confirm('이 기사를 삭제할까요? (되돌릴 수 없음)')){await api('/api/articles/'+id,{method:'DELETE'});loadArticles()}};
+</script>
+</body>
+</html>
